@@ -1,0 +1,519 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Habit Tracker</title>
+<style>
+  :root{
+    --lav:#b8b0e8; --lav-bg:#eae7f9;
+    --teal:#7fd1c9; --teal-bg:#dff5f2;
+    --coral:#f4a6b7; --coral-bg:#fdeaef;
+    --mint:#a8dba0; --mint-bg:#e9f7e6;
+    --amber:#f6c667; --amber-bg:#fdf3dd;
+    --ink:#3d3a4e; --sub:#8b87a0; --line:#e4e1f0;
+    --card:#ffffff; --page:#f6f5fb;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--page); color:var(--ink);
+    font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
+    padding:24px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+  .titlebar{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:18px;flex-wrap:wrap;gap:10px;
+  }
+  .titlebar h1{
+    font-size:22px;margin:0;font-weight:700;
+    display:flex;align-items:center;gap:8px;
+  }
+  .monthpick{
+    display:flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--line);border-radius:10px;padding:6px 10px;
+    box-shadow:0 1px 3px rgba(60,50,100,.06);
+  }
+  .monthpick select, .monthpick input{
+    border:none;background:transparent;font-size:14px;color:var(--ink);font-weight:600;
+  }
+  .monthpick button{
+    border:none;background:var(--lav-bg);color:var(--ink);width:26px;height:26px;
+    border-radius:6px;cursor:pointer;font-size:14px;
+  }
+
+  /* ===== Summary row ===== */
+  .summary-row{
+    display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:14px;margin-bottom:16px;
+  }
+  .panel{
+    background:var(--card);border-radius:14px;padding:16px;
+    box-shadow:0 2px 10px rgba(60,50,100,.06);border:1px solid var(--line);
+  }
+  .panel h3{
+    margin:0 0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--sub);font-weight:700;
+  }
+  .donut-panel{display:flex;align-items:center;gap:14px;}
+  .donut{position:relative;width:92px;height:92px;flex:none;}
+  .donut svg{transform:rotate(-90deg);}
+  .donut .pct{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-weight:800;font-size:17px;
+  }
+  .donut .pct span{font-size:9px;color:var(--sub);font-weight:600;text-transform:uppercase;}
+  .donut-meta{font-size:12px;color:var(--sub);line-height:1.5;}
+  .donut-meta b{display:block;font-size:15px;color:var(--ink);}
+
+  .week-summary{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+  .week-summary .donut{width:68px;height:68px;}
+  .week-summary .pct{font-size:14px;}
+  .week-summary .label{font-size:11px;color:var(--sub);margin-top:6px;font-weight:600;}
+
+  /* ===== Chart panel ===== */
+  .chart-panel{margin-bottom:16px;}
+  .chart-row{display:flex;align-items:flex-end;gap:6px;height:120px;padding:6px 4px 0;}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .bar{width:60%;border-radius:5px 5px 0 0;transition:height .3s;}
+  .bar-day{font-size:9px;color:var(--sub);margin-top:4px;}
+
+  /* ===== Category legend chips ===== */
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .chip{
+    display:flex;align-items:center;gap:6px;background:var(--card);
+    border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;
+    box-shadow:0 1px 3px rgba(60,50,100,.05);
+  }
+  .dot{width:9px;height:9px;border-radius:50%;}
+
+  /* ===== Main tracker table ===== */
+  .tracker-wrap{
+    background:var(--card);border-radius:14px;overflow-x:auto;
+    box-shadow:0 2px 10px rgba(60,50,100,.06);border:1px solid var(--line);
+  }
+  table{border-collapse:collapse;width:100%;min-width:920px;}
+  thead .week-hdr th{
+    text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:.05em;
+    font-weight:800;color:#fff;padding:8px 4px;
+  }
+  thead .day-hdr th{
+    text-align:center;font-size:10.5px;color:var(--sub);font-weight:700;padding:5px 2px 8px;
+    border-bottom:2px solid var(--line);
+  }
+  .colhead-cat, .colhead-goal{
+    background:#fff;border-bottom:2px solid var(--line);
+  }
+  th.corner{background:#fff;}
+  td.cat-cell{
+    padding:9px 12px;font-weight:700;font-size:13px;white-space:nowrap;
+    border-right:1px solid var(--line);position:sticky;left:0;background:#fff;
+    display:flex;align-items:center;gap:8px;min-width:150px;
+  }
+  td.cat-cell input.cat-name{
+    border:none;background:transparent;font-weight:700;font-size:13px;color:var(--ink);width:118px;
+  }
+  td.goal-cell{
+    text-align:center;font-size:12px;font-weight:700;color:var(--sub);
+    border-right:1px solid var(--line);
+  }
+  td.goal-cell input{
+    width:34px;text-align:center;border:1px solid var(--line);border-radius:6px;font-size:12px;
+    padding:2px;color:var(--ink);font-weight:700;
+  }
+  tbody tr{border-bottom:1px solid #f0eef8;}
+  tbody tr:nth-child(even) td:not(.cat-cell):not(.goal-cell){background:#fbfaff;}
+  td.day-cell{text-align:center;padding:6px 2px;}
+  .box{
+    width:19px;height:19px;border-radius:5px;cursor:pointer;display:inline-block;
+    border:2px solid; background:#fff; position:relative; transition:all .12s;
+  }
+  .box.checked::after{
+    content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:12px;color:#fff;font-weight:900;
+  }
+  .box.checked{ }
+
+  tfoot td{padding:8px;text-align:center;font-size:11px;color:var(--sub);font-weight:700;border-top:2px solid var(--line);}
+
+  .addrow{padding:10px 14px;}
+  .addrow button{
+    border:1px dashed var(--lav);background:var(--lav-bg);color:#5b539e;font-weight:700;
+    border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;
+  }
+
+  .footer-note{text-align:center;color:var(--sub);font-size:11px;margin:16px 0 4px;}
+
+  @media(max-width:720px){
+    .summary-row{grid-template-columns:1fr 1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="titlebar">
+    <h1>🌸 <span id="monthTitle">August</span>'s Habits <span style="font-size:12px;color:var(--sub);font-weight:500;">— Tracker</span></h1>
+    <div class="monthpick">
+      <button onclick="shiftMonth(-1)">‹</button>
+      <select id="monthSelect" onchange="setMonth()"></select>
+      <input id="yearInput" type="number" value="2026" style="width:60px" onchange="setMonth()">
+      <button onclick="shiftMonth(1)">›</button>
+    </div>
+  </div>
+
+  <div class="summary-row">
+    <div class="panel donut-panel">
+      <div class="donut" id="mainDonut">
+        <svg width="92" height="92" viewBox="0 0 92 92">
+          <circle cx="46" cy="46" r="38" fill="none" stroke="#eee9f7" stroke-width="12"/>
+          <circle id="mainDonutArc" cx="46" cy="46" r="38" fill="none" stroke="#b8b0e8" stroke-width="12" stroke-linecap="round" stroke-dasharray="238.7" stroke-dashoffset="238.7"/>
+        </svg>
+        <div class="pct"><span>done</span><span id="mainPct">0%</span></div>
+      </div>
+      <div class="donut-meta">
+        <b id="mainFrac">0 / 0</b>
+        Total habit checks completed this month
+      </div>
+    </div>
+    <div class="panel week-summary">
+      <div class="donut"><svg width="68" height="68" viewBox="0 0 68 68">
+        <circle cx="34" cy="34" r="27" fill="none" stroke="#eee9f7" stroke-width="9"/>
+        <circle id="w1Arc" cx="34" cy="34" r="27" fill="none" stroke="#b8b0e8" stroke-width="9" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="169.6"/>
+      </svg><div class="pct" id="w1Pct">0%</div></div>
+      <div class="label">Week 1</div>
+    </div>
+    <div class="panel week-summary">
+      <div class="donut"><svg width="68" height="68" viewBox="0 0 68 68">
+        <circle cx="34" cy="34" r="27" fill="none" stroke="#eee9f7" stroke-width="9"/>
+        <circle id="w2Arc" cx="34" cy="34" r="27" fill="none" stroke="#f4a6b7" stroke-width="9" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="169.6"/>
+      </svg><div class="pct" id="w2Pct">0%</div></div>
+      <div class="label">Week 2</div>
+    </div>
+    <div class="panel week-summary">
+      <div class="donut"><svg width="68" height="68" viewBox="0 0 68 68">
+        <circle cx="34" cy="34" r="27" fill="none" stroke="#eee9f7" stroke-width="9"/>
+        <circle id="w3Arc" cx="34" cy="34" r="27" fill="none" stroke="#7fd1c9" stroke-width="9" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="169.6"/>
+      </svg><div class="pct" id="w3Pct">0%</div></div>
+      <div class="label">Week 3</div>
+    </div>
+  </div>
+
+  <div class="panel chart-panel">
+    <h3>Daily Habit Count</h3>
+    <div class="chart-row" id="chartRow"></div>
+  </div>
+
+  <div class="legend" id="legendRow"></div>
+
+  <div class="tracker-wrap">
+    <table id="trackerTable">
+      <thead>
+        <tr class="week-hdr" id="weekHeaderRow"></tr>
+        <tr>
+          <th class="corner colhead-cat" style="text-align:left;padding-left:12px;font-size:11px;color:var(--sub);">CATEGORY</th>
+          <th class="colhead-goal" style="font-size:11px;color:var(--sub);">GOAL</th>
+          <th id="dayHeaderCells" colspan="31" style="padding:0;"></th>
+        </tr>
+        <tr class="day-hdr" id="dayNumRow"></tr>
+      </thead>
+      <tbody id="trackerBody"></tbody>
+      <tfoot>
+        <tr id="footerRow"></tr>
+      </tfoot>
+    </table>
+    <div class="addrow">
+      <button onclick="addHabit()">+ Add habit</button>
+    </div>
+  </div>
+
+  <div class="footer-note">Click any box to check/uncheck • Edit habit names, goals, colors & categories directly • Your changes are saved in this browser session</div>
+
+</div>
+
+<script>
+const WEEK_COLORS = ['#b8b0e8','#f4a6b7','#7fd1c9','#f6c667','#a8dba0'];
+const WEEK_BG =     ['#eae7f9','#fdeaef','#dff5f2','#fdf3dd','#e9f7e6'];
+const CAT_COLORS = ['#b8b0e8','#f4a6b7','#7fd1c9','#f6c667','#a8dba0','#9fc3e8'];
+
+let state = {
+  month: 7, // 0-indexed, August
+  year: 2026,
+  habits: [
+    {name:'Fitness 🏋️', goal:20, color:'#b8b0e8', checks:{}},
+    {name:'Career 💼', goal:20, color:'#f4a6b7', checks:{}},
+    {name:'Productivity ⚡', goal:25, color:'#7fd1c9', checks:{}},
+    {name:'Study 📚', goal:15, color:'#f6c667', checks:{}},
+    {name:'Social 🤝', goal:10, color:'#a8dba0', checks:{}},
+    {name:'Sleep 😴', goal:30, color:'#9fc3e8', checks:{}},
+    {name:'Diet 🍎', goal:28, color:'#f4a6b7', checks:{}},
+  ]
+};
+
+const STORAGE_KEY = 'habitTrackerState_v1';
+
+function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    console.warn('Could not save habit tracker data:', e);
+  }
+}
+
+function loadState(){
+  try{
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if(!saved) return;
+    const parsed = JSON.parse(saved);
+    if(!parsed || typeof parsed !== 'object') return;
+
+    if(Number.isInteger(parsed.month) && parsed.month >= 0 && parsed.month <= 11){
+      state.month = parsed.month;
+    }
+    if(Number.isInteger(parsed.year)){
+      state.year = parsed.year;
+    }
+    if(Array.isArray(parsed.habits)){
+      state.habits = parsed.habits.map(h => ({
+        name: typeof h.name === 'string' ? h.name : 'New Habit ✨',
+        goal: Number.isFinite(Number(h.goal)) ? Number(h.goal) : 10,
+        color: typeof h.color === 'string' ? h.color : CAT_COLORS[0],
+        checks: h.checks && typeof h.checks === 'object' ? h.checks : {}
+      }));
+    }
+  }catch(e){
+    console.warn('Could not load habit tracker data:', e);
+  }
+}
+
+function daysInMonth(m,y){ return new Date(y, m+1, 0).getDate(); }
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW = ['S','M','T','W','T','F','S'];
+
+function initSelectors(){
+  const sel = document.getElementById('monthSelect');
+  sel.innerHTML = MONTHS.map((m,i)=>`<option value="${i}" ${i===state.month?'selected':''}>${m}</option>`).join('');
+  document.getElementById('yearInput').value = state.year;
+}
+function setMonth(){
+  state.month = parseInt(document.getElementById('monthSelect').value);
+  state.year = parseInt(document.getElementById('yearInput').value);
+  saveState();
+  render();
+}
+function shiftMonth(d){
+  state.month += d;
+  if(state.month<0){state.month=11;state.year--;}
+  if(state.month>11){state.month=0;state.year++;}
+  saveState();
+  initSelectors();
+  render();
+}
+
+function weekOfDay(day){
+  // group into 5 weeks of ~7 days for column banding
+  return Math.floor((day-1)/7);
+}
+
+function render(){
+  const dim = daysInMonth(state.month, state.year);
+  document.getElementById('monthTitle').textContent = MONTHS[state.month];
+
+  // ---- week header row + day number row ----
+  const weekHdr = document.getElementById('weekHeaderRow');
+  const dayNumRow = document.getElementById('dayNumRow');
+  weekHdr.innerHTML = `<th class="corner colhead-cat"></th><th class="colhead-goal"></th>`;
+  dayNumRow.innerHTML = `<th class="corner colhead-cat" style="border-bottom:2px solid var(--line);"></th><th class="colhead-goal"></th>`;
+
+  let w=-1, span=0, weekCells=[];
+  for(let d=1; d<=dim; d++){
+    const wk = weekOfDay(d);
+    if(wk!==w){
+      if(w>=0) weekCells.push({week:w,span});
+      w=wk; span=1;
+    } else span++;
+  }
+  weekCells.push({week:w,span});
+  weekCells.forEach(wc=>{
+    const th=document.createElement('th');
+    th.colSpan=wc.span;
+    th.textContent = 'WEEK '+(wc.week+1);
+    th.style.background = WEEK_COLORS[wc.week % WEEK_COLORS.length];
+    weekHdr.appendChild(th);
+  });
+
+  for(let d=1; d<=dim; d++){
+    const date = new Date(state.year, state.month, d);
+    const th = document.createElement('th');
+    th.innerHTML = DOW[date.getDay()];
+    th.style.background = WEEK_BG[weekOfDay(d) % WEEK_BG.length];
+    dayNumRow.parentElement === null ? null : null;
+    dayNumRow.appendChild(th);
+  }
+  // second row: actual day numbers, appended below via separate th row inserted after
+  // We'll rebuild dayNumRow to include numbers under dow letters using a nested table trick:
+  dayNumRow.innerHTML = `<th class="corner colhead-cat" style="border-bottom:2px solid var(--line);"></th><th class="colhead-goal"></th>`;
+  for(let d=1; d<=dim; d++){
+    const date = new Date(state.year, state.month, d);
+    const th = document.createElement('th');
+    th.innerHTML = `<div style="font-size:8.5px;color:#b7b3c8;">${DOW[date.getDay()]}</div><div>${d}</div>`;
+    th.style.background = WEEK_BG[weekOfDay(d) % WEEK_BG.length];
+    dayNumRow.appendChild(th);
+  }
+  document.getElementById('dayHeaderCells').colSpan = dim;
+
+  // ---- legend ----
+  const legend = document.getElementById('legendRow');
+  legend.innerHTML = state.habits.map(h=>`<div class="chip"><span class="dot" style="background:${h.color}"></span>${h.name}</div>`).join('');
+
+  // ---- body ----
+  const body = document.getElementById('trackerBody');
+  body.innerHTML='';
+  state.habits.forEach((h,hi)=>{
+    const tr=document.createElement('tr');
+    const catTd=document.createElement('td');
+    catTd.className='cat-cell';
+    catTd.innerHTML = `<span class="dot" style="background:${h.color}"></span><input class="cat-name" value="${h.name}" onchange="renameHabit(${hi},this.value)">`;
+    tr.appendChild(catTd);
+
+    const goalTd=document.createElement('td');
+    goalTd.className='goal-cell';
+    goalTd.innerHTML = `<input type="number" value="${h.goal}" onchange="setGoal(${hi},this.value)">`;
+    tr.appendChild(goalTd);
+
+    for(let d=1; d<=dim; d++){
+      const td=document.createElement('td');
+      td.className='day-cell';
+      const key = `${state.year}-${state.month}-${d}`;
+      const checked = !!h.checks[key];
+      const box=document.createElement('span');
+      box.className='box'+(checked?' checked':'');
+      box.style.borderColor = h.color;
+      box.style.background = checked ? h.color : '#fff';
+      box.onclick=()=>toggle(hi,key,box,h.color);
+      td.appendChild(box);
+      tr.appendChild(td);
+    }
+    // remove button
+    const catCellDot = catTd.querySelector('.dot');
+    catTd.innerHTML += `<button onclick="removeHabit(${hi})" title="remove" style="margin-left:4px;border:none;background:none;color:#d99;cursor:pointer;font-size:12px;">✕</button>`;
+    body.appendChild(tr);
+  });
+
+  // ---- footer completion % per day ----
+  const footer = document.getElementById('footerRow');
+  footer.innerHTML = `<td colspan="2" style="text-align:right;padding-right:10px;">Daily %</td>`;
+  for(let d=1; d<=dim; d++){
+    const key = `${state.year}-${state.month}-${d}`;
+    let done=0;
+    state.habits.forEach(h=>{ if(h.checks[key]) done++; });
+    const pct = state.habits.length? Math.round(done/state.habits.length*100) : 0;
+    const td=document.createElement('td');
+    td.textContent = pct+'%';
+    footer.appendChild(td);
+  }
+
+  updateSummary(dim);
+  updateChart(dim);
+}
+
+function toggle(hi,key,box,color){
+  const h = state.habits[hi];
+  h.checks[key] = !h.checks[key];
+  saveState();
+  box.classList.toggle('checked');
+  box.style.background = h.checks[key] ? color : '#fff';
+  const dim = daysInMonth(state.month,state.year);
+  updateSummary(dim);
+  updateChart(dim);
+  updateFooterOnly(dim);
+}
+
+function updateFooterOnly(dim){
+  const footer = document.getElementById('footerRow');
+  const cells = footer.querySelectorAll('td');
+  for(let d=1; d<=dim; d++){
+    const key = `${state.year}-${state.month}-${d}`;
+    let done=0;
+    state.habits.forEach(h=>{ if(h.checks[key]) done++; });
+    const pct = state.habits.length? Math.round(done/state.habits.length*100) : 0;
+    if(cells[d]) cells[d].textContent = pct+'%';
+  }
+}
+
+function renameHabit(i,val){ state.habits[i].name=val; saveState(); render(); }
+function setGoal(i,val){ state.habits[i].goal=parseInt(val)||0; saveState(); }
+function removeHabit(i){ state.habits.splice(i,1); saveState(); render(); }
+function addHabit(){
+  const color = CAT_COLORS[state.habits.length % CAT_COLORS.length];
+  state.habits.push({name:'New Habit ✨', goal:10, color, checks:{}});
+  saveState();
+  render();
+}
+
+function updateSummary(dim){
+  let total=0, done=0;
+  const weekTotals=[0,0,0], weekDone=[0,0,0];
+  state.habits.forEach(h=>{
+    for(let d=1; d<=dim; d++){
+      const key = `${state.year}-${state.month}-${d}`;
+      total++;
+      const wk = weekOfDay(d);
+      if(wk<3) weekTotals[wk]++;
+      if(h.checks[key]){
+        done++;
+        if(wk<3) weekDone[wk]++;
+      }
+    }
+  });
+  const pct = total? Math.round(done/total*100) : 0;
+  const circumference = 2*Math.PI*38;
+  document.getElementById('mainDonutArc').setAttribute('stroke-dasharray', circumference.toFixed(1));
+  document.getElementById('mainDonutArc').setAttribute('stroke-dashoffset', (circumference*(1-pct/100)).toFixed(1));
+  document.getElementById('mainPct').textContent = pct+'%';
+  document.getElementById('mainFrac').textContent = `${done} / ${total}`;
+
+  [0,1,2].forEach(w=>{
+    const wp = weekTotals[w]? Math.round(weekDone[w]/weekTotals[w]*100) : 0;
+    const c = 2*Math.PI*27;
+    const arc = document.getElementById('w'+(w+1)+'Arc');
+    arc.setAttribute('stroke-dasharray', c.toFixed(1));
+    arc.setAttribute('stroke-dashoffset', (c*(1-wp/100)).toFixed(1));
+    document.getElementById('w'+(w+1)+'Pct').textContent = wp+'%';
+  });
+}
+
+function updateChart(dim){
+  const row = document.getElementById('chartRow');
+  row.innerHTML='';
+  let max=1;
+  const counts=[];
+  for(let d=1; d<=dim; d++){
+    const key = `${state.year}-${state.month}-${d}`;
+    let c=0;
+    state.habits.forEach(h=>{ if(h.checks[key]) c++; });
+    counts.push(c);
+    if(c>max) max=c;
+  }
+  counts.forEach((c,idx)=>{
+    const d = idx+1;
+    const col=document.createElement('div');
+    col.className='bar-col';
+    const bar=document.createElement('div');
+    bar.className='bar';
+    const h = Math.round((c/max)*90);
+    bar.style.height = h+'px';
+    bar.style.background = WEEK_COLORS[weekOfDay(d) % WEEK_COLORS.length];
+    col.appendChild(bar);
+    const lbl=document.createElement('div');
+    lbl.className='bar-day';
+    lbl.textContent=d;
+    col.appendChild(lbl);
+    row.appendChild(col);
+  });
+}
+
+loadState();
+initSelectors();
+render();
+</script>
+</body>
+</html>
